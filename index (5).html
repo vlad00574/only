@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroExam — Подготовка к ЕГЭ и ОГЭ с нейросетью</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">
+                <span class="logo-icon">🧠</span>
+                <span class="logo-text">Neuro<span>Exam</span></span>
+            </div>
+            <div class="exam-switch">
+                <button class="switch-btn active" onclick="setExam('ЕГЭ', this)">ЕГЭ (11 класс)</button>
+                <button class="switch-btn" onclick="setExam('ОГЭ', this)">ОГЭ (9 класс)</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-grid">
+        <section class="study-zone">
+            <div class="card">
+                <h2>Выберите предмет для <span id="current-exam-title">ЕГЭ</span></h2>
+                <div class="subjects-grid">
+                    <button class="subject-btn active" onclick="selectSubject('Математика', this)">📐 Математика</button>
+                    <button class="subject-btn" onclick="selectSubject('Русский язык', this)">✍️ Русский язык</button>
+                    <button class="subject-btn" onclick="selectSubject('Информатика', this)">💻 Информатика</button>
+                    <button class="subject-btn" onclick="selectSubject('Обществознание', this)">⚖️ Обществознание</button>
+                </div>
+            </div>
+
+            <div class="card task-card">
+                <div class="task-header">
+                    <span class="badge" id="task-badge">ЕГЭ • Математика • Задание №1</span>
+                    <button class="btn-outline" onclick="nextTask()">Следующее задание ↻</button>
+                </div>
+                <p class="task-text" id="task-question">
+                    Решите уравнение: √(2x + 5) = 3. Если уравнение имеет более одного корня, в ответе запишите меньший из корней.
+                </p>
+                <div class="answer-box">
+                    <input type="text" id="user-answer" placeholder="Введите ваш ответ...">
+                    <button class="btn-primary" onclick="checkAnswer()">Проверить</button>
+                </div>
+                <div id="answer-feedback" class="feedback hidden"></div>
+            </div>
+        </section>
+
+        <section class="ai-tutor">
+            <div class="card chat-card">
+                <div class="chat-header">
+                    <div class="ai-avatar">🤖</div>
+                    <div>
+                        <h3>ИИ-Репетитор</h3>
+                        <span class="status">Онлайн • Объяснит любую тему</span>
+                    </div>
+                </div>
+
+                <div class="chat-messages" id="chat-messages">
+                    <div class="message ai-msg">
+                        Привет! Я твой персональный ИИ-преподаватель. Выбери предмет слева, реши задание или просто спроси меня любую непонятную тему для подготовки к экзамену!
+                    </div>
+                </div>
+
+                <div class="quick-prompts">
+                    <button onclick="askQuick('Объясни решение текущей задачи')">💡 Объясни задачу</button>
+                    <button onclick="askQuick('Дай теорию по этой теме')">📚 Теория</button>
+                    <button onclick="askQuick('Какие частые ошибки здесь делают?')">⚠️ Частые ошибки</button>
+                </div>
+
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Спроси нейросеть..." onkeypress="handleKeyPress(event)">
+                    <button class="btn-send" onclick="sendMessage()">➤</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let currentExam = 'ЕГЭ';
+        let currentSubject = 'Математика';
+        let currentTaskIndex = 0;
+
+        const tasksDB = {
+            'Математика': [
+                {
+                    q: 'Решите уравнение: √(2x + 5) = 3.',
+                    a: '2',
+                    exp: 'Возведем обе части уравнения в квадрат: 2x + 5 = 9. Перенесем 5 вправо: 2x = 4. Делим на 2 и получаем x = 2. Проверка: √(2*2 + 5) = √9 = 3. Верно!'
+                },
+                {
+                    q: 'В треугольнике ABC угол C равен 90°, AB = 10, sin A = 0.6. Найдите длину катета BC.',
+                    a: '6',
+                    exp: 'Синус острого угла прямоугольного треугольника — это отношение противолежащего катета к гипотенузе: sin A = BC / AB. Подставляем числа: 0.6 = BC / 10, откуда BC = 6.'
+                }
+            ],
+            'Русский язык': [
+                {
+                    q: 'Укажите слово, в котором верно выделена буква, обозначающая ударный гласный звук: звОнит, тОрты, крАсивее.',
+                    a: 'торты',
+                    exp: 'Правильное ударение: тОрты (множественное число сохраняет ударение на первом слоге). В остальных словах правильно: звонИт, красИвее.'
+                }
+            ],
+            'Информатика': [
+                {
+                    q: 'Переведите двоичное число 10110 в десятичную систему счисления.',
+                    a: '22',
+                    exp: 'Разложим по степеням двойки справа налево: 1*2⁴ + 0*2³ + 1*2² + 1*2¹ + 0*2⁰ = 16 + 0 + 4 + 2 + 0 = 22.'
+                }
+            ],
+            'Обществознание': [
+                {
+                    q: 'Как называется форма правления, при которой верховная государственная власть принадлежит выборным органам, избираемым населением на определенный срок?',
+                    a: 'республика',
+                    exp: 'Республика — форма правления, где высшие органы власти избираются народом (в отличие от монархии, где власть передается по наследству).'
+                }
+            ]
+        };
+
+        function setExam(exam, btn) {
+            currentExam = exam;
+            document.getElementById('current-exam-title').innerText = exam;
+            document.querySelectorAll('.switch-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateTaskUI();
+            addAIMessage(`Переключились на подготовку к <b>${exam}</b>. Готов разбирать задания!`);
+        }
+
+        function selectSubject(subject, btn) {
+            currentSubject = subject;
+            currentTaskIndex = 0;
+            document.querySelectorAll('.subject-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateTaskUI();
+        }
+
+        function updateTaskUI() {
+            const list = tasksDB[currentSubject];
+            const task = list[currentTaskIndex % list.length];
+            document.getElementById('task-badge').innerText = `${currentExam} • ${currentSubject} • Задание №${(currentTaskIndex % list.length) + 1}`;
+            document.getElementById('task-question').innerText = task.q;
+            document.getElementById('user-answer').value = '';
+            const fb = document.getElementById('answer-feedback');
+            fb.className = 'feedback hidden';
+        }
+
+        function nextTask() {
+            currentTaskIndex++;
+            updateTaskUI();
+        }
+
+        function checkAnswer() {
+            const userVal = document.getElementById('user-answer').value.trim().toLowerCase();
+            const list = tasksDB[currentSubject];
+            const task = list[currentTaskIndex % list.length];
+            const fb = document.getElementById('answer-feedback');
+
+            if (!userVal) return;
+
+            fb.classList.remove('hidden');
+            if (userVal === task.a.toLowerCase()) {
+                fb.className = 'feedback success';
+                fb.innerHTML = '✅ <b>Верно!</b> Отличная работа.';
+                addAIMessage(`Супер! Ответ <b>«${task.a}»</b> абсолютно правильный. Можем переходить к следующему заданию.`);
+            } else {
+                fb.className = 'feedback error';
+                fb.innerHTML = `❌ <b>Ошибка.</b> Правильный ответ: <b>${task.a}</b>.`;
+                addAIMessage(`Ничего страшного, давай разберем ошибку!<br><br>${task.exp}`);
+            }
+        }
+
+        function addMessage(text, isUser) {
+            const box = document.getElementById('chat-messages');
+            const msg = document.createElement('div');
+            msg.className = isUser ? 'message user-msg' : 'message ai-msg';
+            msg.innerHTML = text;
+            box.appendChild(msg);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function addAIMessage(text) {
+            setTimeout(() => addMessage(text, false), 400);
+        }
+
+        function askQuick(promptText) {
+            addMessage(promptText, true);
+            const list = tasksDB[currentSubject];
+            const task = list[currentTaskIndex % list.length];
+
+            if (promptText.includes('Объясни')) {
+                addAIMessage(`Разбираем текущую задачу по предмету <b>${currentSubject}</b>:<br><br>${task.exp}`);
+            } else if (promptText.includes('Теория')) {
+                addAIMessage(`Краткая памятка по предмету <b>${currentSubject}</b> (${currentExam}): внимательно читай условие, выписывай дано и проверяй единицы измерения в конце.`);
+            } else {
+                addAIMessage(`Главная ошибка на <b>${currentExam}</b> в таких номерах — невнимательность при чтении вопроса (например, путают, нужно ли записать меньший или больший корень).`);
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            addMessage(text, true);
+            input.value = '';
+
+            setTimeout(() => {
+                addMessage(`Я проанализировал твой вопрос по теме <b>«${currentSubject} (${currentExam})»</b>. Чтобы подключить сюда полноценную генерацию ответов от нейросети (например, OpenAI или DeepSeek API), достаточно добавить API-ключ в скрипт сайта.`, false);
+            }, 600);
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+    </script>
+</body>
+</html>
