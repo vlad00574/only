@@ -66,9 +66,9 @@
                 </div>
 
                 <div class="quick-prompts">
-                    <button onclick="askQuick('Объясни решение текущей задачи')">💡 Объясни задачу</button>
-                    <button onclick="askQuick('Дай теорию по этой теме')">📚 Теория</button>
-                    <button onclick="askQuick('Какие частые ошибки здесь делают?')">⚠️ Частые ошибки</button>
+                    <button onclick="askQuick('Объясни пошагово решение текущей задачи')">💡 Объясни задачу</button>
+                    <button onclick="askQuick('Дай краткую теорию и формулы по теме этой задачи')">📚 Теория</button>
+                    <button onclick="askQuick('Какие частые ошибки делают ученики в таком задании?')">⚠️ Частые ошибки</button>
                 </div>
 
                 <div class="chat-input-area">
@@ -87,7 +87,7 @@
         const tasksDB = {
             'Математика': [
                 {
-                    q: 'Решите уравнение: √(2x + 5) = 3.',
+                    q: 'Решите уравнение: √(2x + 5) = 3. Если уравнение имеет более одного корня, в ответе запишите меньший из корней.',
                     a: '2',
                     exp: 'Возведем обе части уравнения в квадрат: 2x + 5 = 9. Перенесем 5 вправо: 2x = 4. Делим на 2 и получаем x = 2. Проверка: √(2*2 + 5) = √9 = 3. Верно!'
                 },
@@ -126,7 +126,7 @@
             document.querySelectorAll('.switch-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             updateTaskUI();
-            addAIMessage(`Переключились на подготовку к <b>${exam}</b>. Готов разбирать задания!`);
+            addMessage(`Переключились на подготовку к <b>${exam}</b>. Готов разбирать задания!`, false);
         }
 
         function selectSubject(subject, btn) {
@@ -164,12 +164,21 @@
             if (userVal === task.a.toLowerCase()) {
                 fb.className = 'feedback success';
                 fb.innerHTML = '✅ <b>Верно!</b> Отличная работа.';
-                addAIMessage(`Супер! Ответ <b>«${task.a}»</b> абсолютно правильный. Можем переходить к следующему заданию.`);
+                addMessage(`Супер! Ответ <b>«${task.a}»</b> абсолютно правильный. Можем переходить к следующему заданию.`, false);
             } else {
                 fb.className = 'feedback error';
                 fb.innerHTML = `❌ <b>Ошибка.</b> Правильный ответ: <b>${task.a}</b>.`;
-                addAIMessage(`Ничего страшного, давай разберем ошибку!<br><br>${task.exp}`);
+                addMessage(`Ничего страшного, давай разберем ошибку!<br><br>${task.exp}`, false);
             }
+        }
+
+        function formatAIResponse(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/\n/g, '<br>');
         }
 
         function addMessage(text, isUser) {
@@ -179,42 +188,51 @@
             msg.innerHTML = text;
             box.appendChild(msg);
             box.scrollTop = box.scrollHeight;
+            return msg;
         }
 
-        function addAIMessage(text) {
-            setTimeout(() => addMessage(text, false), 400);
-        }
-
-        function askQuick(promptText) {
-            addMessage(promptText, true);
+        async function queryRealAI(userText) {
             const list = tasksDB[currentSubject];
             const task = list[currentTaskIndex % list.length];
 
-            if (promptText.includes('Объясни')) {
-                addAIMessage(`Разбираем текущую задачу по предмету <b>${currentSubject}</b>:<br><br>${task.exp}`);
-            } else if (promptText.includes('Теория')) {
-                addAIMessage(`Краткая памятка по предмету <b>${currentSubject}</b> (${currentExam}): внимательно читай условие, выписывай дано и проверяй единицы измерения в конце.`);
-            } else {
-                addAIMessage(`Главная ошибка на <b>${currentExam}</b> в таких номерах — невнимательность при чтении вопроса (например, путают, нужно ли записать меньший или больший корень).`);
-            }
-        }
+            const loadingMsg = addMessage('⏳ <i>ИИ-репетитор думает...</i>', false);
 
-        function sendMessage() {
-            const input = document.getElementById('chat-input');
-            const text = input.value.trim();
-            if (!text) return;
+            try {
+                const systemPrompt = `Ты дружелюбный и понятный ИИ-репетитор для подготовки к ${currentExam} по предмету "${currentSubject}". Текущая задача перед учеником: "${task.q}". Отвечай на русском языке, кратко, по шагам и без воды.`;
 
-            addMessage(text, true);
-            input.value = '';
-
-            setTimeout(() => {
-                addMessage(`Я проанализировал твой вопрос по теме <b>«${currentSubject} (${currentExam})»</b>. Чтобы подключить сюда полноценную генерацию ответов от нейросети (например, OpenAI или DeepSeek API), достаточно добавить API-ключ в скрипт сайта.`, false);
-            }, 600);
-        }
-
-        function handleKeyPress(e) {
-            if (e.key === 'Enter') sendMessage();
-        }
-    </script>
-</body>
-</html>
+                const response = await fetch('https://pollinations.ai', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: [
+                            { role: 'system', content: systemPrompt },
+                            { role: 'user', content: userText }
+Используйте код с осторожностью.
+],
+model: 'openai'
+})
+});
+if (!response.ok) throw new Error('Ошибка сервера');
+const replyText = await response.text();
+loadingMsg.innerHTML = formatAIResponse(replyText);
+} catch (error) {
+loadingMsg.innerHTML = '⚠️ Не удалось связаться с нейросетью. Проверьте интернет и попробуйте отправить вопрос ещё раз.';
+}
+const box = document.getElementById('chat-messages');
+box.scrollTop = box.scrollHeight;
+}
+function askQuick(promptText) {
+addMessage(promptText, true);
+queryRealAI(promptText);
+}
+function sendMessage() {
+const input = document.getElementById('chat-input');
+const text = input.value.trim();
+if (!text) return;
+addMessage(text, true);
+input.value = '';
+queryRealAI(text);
+}
+function handleKeyPress(e) {
+if (e.key === 'Enter') sendMessage();
+}
